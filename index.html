@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS Memory Management Explorer — Interactive Guide</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom subtle scrollbar and smooth transitions */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+        
+        .pulse-glow {
+            animation: pulseGlow 2s infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- Sticky Top Navigation -->
+    <header class="sticky top-0 z-50 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white font-mono font-bold shadow-md">
+                    OS
+                </div>
+                <div>
+                    <span class="font-bold text-lg tracking-tight block leading-none">MemLab</span>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">OS Memory Architecture</span>
+                </div>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+                <a href="#hierarchy" class="hover:text-brand-600 dark:hover:text-brand-400 transition">1. Hierarchy</a>
+                <a href="#paging" class="hover:text-brand-600 dark:hover:text-brand-400 transition">2. Paging & MMU</a>
+                <a href="#virtual-memory" class="hover:text-brand-600 dark:hover:text-brand-400 transition">3. Page Replacement</a>
+                <a href="#thrashing" class="hover:text-brand-600 dark:hover:text-brand-400 transition">4. Thrashing</a>
+                <a href="#quiz" class="hover:text-brand-600 dark:hover:text-brand-400 transition">5. Quiz</a>
+            </nav>
+
+            <!-- Theme Toggle -->
+            <div class="flex items-center gap-2">
+                <button id="themeToggle" aria-label="Toggle Dark Mode" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                    <!-- Sun Icon (shown in dark mode) -->
+                    <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    <!-- Moon Icon (shown in light mode) -->
+                    <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Banner -->
+    <section class="relative overflow-hidden py-14 sm:py-20 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-b from-brand-50/50 to-transparent dark:from-brand-950/20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-semibold mb-6">
+                <span class="w-2 h-2 rounded-full bg-brand-500 animate-ping"></span>
+                Interactive Computer Science Systems Guide
+            </div>
+            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-6">
+                How Operating Systems <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-purple-500 dark:from-brand-400 dark:to-purple-400">Manage Memory</span>
+            </h1>
+            <p class="max-w-2xl mx-auto text-lg text-slate-600 dark:text-slate-300 mb-8 leading-relaxed">
+                Explore how the OS creates the illusion of infinite private memory for every program—from hardware address translation and page scheduling algorithms to the catastrophic slowdown of disk thrashing.
+            </p>
+            <div class="flex flex-wrap justify-center gap-3">
+                <a href="#paging" class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-lg shadow-brand-500/25 transition">
+                    Try MMU Translator
+                </a>
+                <a href="#virtual-memory" class="px-6 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 font-semibold transition">
+                    Page Replacement Lab
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-24">
+
+        <!-- =====================================================================
+             SECTION 1: MEMORY HIERARCHY & BASICS
+        ====================================================================== -->
+        <section id="hierarchy" class="scroll-mt-24">
+            <div class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">Module 01</span>
+                    <h2 class="text-3xl font-bold mt-1">Memory Hierarchy & Storage Basics</h2>
+                    <p class="text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+                        CPUs can only execute instructions and read data directly from registers and Main Memory (RAM). Because fast memory is expensive and small, the OS orchestrates data movement across a tiered pyramid.
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <!-- Interactive Pyramid -->
+                <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Click a tier to inspect latency & role</span>
+                        <span class="text-xs font-mono text-brand-600 dark:text-brand-400">Faster ↑ | Larger ↓</span>
+                    </div>
+                    
+                    <div class="flex flex-col items-center space-y-2.5 my-4" id="pyramidContainer">
+                        <!-- Tier 1: Registers -->
+                        <button onclick="selectTier(0)" class="tier-btn w-1/3 min-w-[140px] py-3 px-4 rounded-xl bg-rose-500/10 border-2 border-rose-500 text-rose-700 dark:text-rose-300 font-semibold text-sm transition hover:scale-[1.02] text-center shadow-sm">
+                            CPU Registers
+                        </button>
+                        <!-- Tier 2: L1/L2/L3 Cache -->
+                        <button onclick="selectTier(1)" class="tier-btn w-1/2 min-w-[200px] py-3 px-4 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold text-sm transition hover:scale-[1.02] text-center">
+                            CPU Cache (L1 / L2 / L3 SRAM)
+                        </button>
+                        <!-- Tier 3: Main Memory (RAM) -->
+                        <button onclick="selectTier(2)" class="tier-btn w-2/3 min-w-[260px] py-3.5 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-semibold text-sm transition hover:scale-[1.02] text-center">
+                            Main Memory (Physical RAM / DRAM)
+                        </button>
+                        <!-- Tier 4: NVMe SSD / Swap -->
+                        <button onclick="selectTier(3)" class="tier-btn w-5/6 min-w-[300px] py-3.5 px-4 rounded-xl bg-brand-500/10 border border-brand-500/40 text-brand-700 dark:text-brand-300 font-semibold text-sm transition hover:scale-[1.02] text-center">
+                            NVMe SSD / Virtual Memory Swap Space
+                        </button>
+                        <!-- Tier 5: HDD / Archival -->
+                        <button onclick="selectTier(4)" class="tier-btn w-full py-3.5 px-4 rounded-xl bg-slate-500/10 border border-slate-500/40 text-slate-700 dark:text-slate-300 font-semibold text-sm transition hover:scale-[1.02] text-center">
+                            Magnetic Hard Drive (HDD) / Cold Storage
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tier Inspector Card -->
+                <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm h-full flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span id="tierBadge" class="px-3 py-1 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">Tier 1 • Hardware</span>
+                            <span id="tierVolatility" class="text-xs font-mono text-slate-500">Volatile</span>
+                        </div>
+                        <h3 id="tierTitle" class="text-2xl font-bold mb-2">CPU Registers</h3>
+                        <p id="tierDesc" class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-6">
+                            Built directly into the processor core. Holds operands currently being executed by the ALU. Managed directly by the compiler and CPU hardware rather than the OS.
+                        </p>
+
+                        <div class="grid grid-cols-2 gap-3 mb-6">
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+                                <div class="text-xs text-slate-500">Access Latency</div>
+                                <div id="tierLatency" class="font-mono font-bold text-base mt-0.5 text-brand-600 dark:text-brand-400">~0.3 ns (1 cycle)</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+                                <div class="text-xs text-slate-500">Typical Capacity</div>
+                                <div id="tierCapacity" class="font-mono font-bold text-base mt-0.5">~1 KB</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Human Analogy Scale -->
+                    <div class="p-4 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-100 dark:border-brand-900/50">
+                        <div class="text-xs font-bold text-brand-700 dark:text-brand-300 uppercase tracking-wider mb-1">Human-Scale Time Analogy</div>
+                        <p id="tierAnalogy" class="text-xs text-slate-700 dark:text-slate-300">
+                            If 1 CPU cycle (0.3 ns) equals <strong>1 second</strong>, grabbing a value from a register is like reading a word already in your head.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SECTION 2: PAGING & PAGE TABLES (MMU SIMULATOR)
+        ====================================================================== -->
+        <section id="paging" class="scroll-mt-24">
+            <div class="mb-8">
+                <span class="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">Module 02</span>
+                <h2 class="text-3xl font-bold mt-1">Paging & Page Table Address Translation</h2>
+                <p class="text-slate-600 dark:text-slate-400 mt-2 max-w-3xl">
+                    Instead of forcing a program into one contiguous block of RAM (which causes fragmentation), the OS divides a process's <strong>Virtual Address Space</strong> into fixed-size <strong>Pages</strong> and physical RAM into matching <strong>Frames</strong>. The CPU's <strong>Memory Management Unit (MMU)</strong> translates virtual addresses into physical addresses on the fly.
+                </p>
+            </div>
+
+            <!-- Interactive MMU Translator Box -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+                    <div>
+                        <h3 class="text-lg font-bold">Interactive 8-Bit MMU Address Translator</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            System Specs: <strong>8-bit Virtual Address</strong> (256 Bytes total) • <strong>Page Size = 32 Bytes</strong> (5-bit offset) • <strong>8 Virtual Pages</strong> (3-bit VPN) • <strong>4 Physical Frames</strong> (128B RAM)
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="randomVirtualAddress()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                            🎲 Random Address
+                        </button>
+                        <button onclick="randomizePageTable()" class="px-3.5 py-2 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50 text-xs font-semibold transition">
+                            🔄 Shuffle Page Table
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 1: Virtual Address Input -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6 items-start">
+                    
+                    <!-- Left Column: Input & Bit Breakdown -->
+                    <div class="lg:col-span-5 space-y-6">
+                        <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                            <label for="vAddrSlider" class="flex justify-between text-sm font-semibold mb-2">
+                                <span>1. Select Virtual Address (0 – 255):</span>
+                                <span id="vAddrDisplay" class="font-mono text-brand-600 dark:text-brand-400">106 (0x6A)</span>
+                            </label>
+                            <input id="vAddrSlider" type="range" min="0" max="255" value="106" oninput="translateAddress(this.value)" class="w-full accent-brand-600 cursor-pointer">
+                            <div class="flex justify-between text-[11px] font-mono text-slate-400 mt-1">
+                                <span>0 (0x00)</span>
+                                <span>128 (0x80)</span>
+                                <span>255 (0xFF)</span>
+                            </div>
+                        </div>
+
+                        <!-- Binary Bit Split Visualization -->
+                        <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">2. MMU Splits 8-Bit Virtual Address</div>
+                            
+                            <div class="grid grid-cols-8 gap-1 text-center font-mono" id="binaryBitsContainer">
+                                <!-- Populated via JS -->
+                            </div>
+
+                            <div class="grid grid-cols-8 gap-1 text-center mt-2 text-xs">
+                                <div class="col-span-3 p-2 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-700 dark:text-purple-300">
+                                    <div class="font-bold">VPN (3 bits)</div>
+                                    <div id="vpnCalc" class="font-mono text-sm mt-0.5">Page 3</div>
+                                </div>
+                                <div class="col-span-5 p-2 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300">
+                                    <div class="font-bold">Page Offset (5 bits)</div>
+                                    <div id="offsetCalc" class="font-mono text-sm mt-0.5">+10 bytes</div>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-3">
+                                Formula: <code class="font-mono text-xs bg-slate-200 dark:bg-slate-700 px-1 rounded">VPN = floor(Addr / 32)</code>, <code class="font-mono text-xs bg-slate-200 dark:bg-slate-700 px-1 rounded">Offset = Addr % 32</code>
+                            </p>
+                        </div>
+
+                        <!-- Step 4: Final Result Box -->
+                        <div id="translationResultCard" class="p-5 rounded-xl border-2 transition-all">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Middle Column: Page Table -->
+                    <div class="lg:col-span-4">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">3. Process Page Table (In RAM)</div>
+                        <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 dark:bg-slate-800 text-xs uppercase text-slate-500 dark:text-slate-400">
+                                        <th class="py-2.5 px-3">Virtual Page</th>
+                                        <th class="py-2.5 px-3">Valid?</th>
+                                        <th class="py-2.5 px-3">Phys Frame</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pageTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 font-mono text-xs">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-2">
+                            Click any row in the Page Table to jump to an address inside that Virtual Page!
+                        </p>
+                    </div>
+
+                    <!-- Right Column: Physical RAM Frames -->
+                    <div class="lg:col-span-3">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">4. Physical RAM (4 Frames)</div>
+                        <div class="space-y-2.5" id="physicalRamContainer">
+                            <!-- Populated via JS -->
+                        </div>
+                        <div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
+                            <strong>Swap / Disk:</strong> Pages marked <span class="font-mono font-bold">Valid = 0</span> aren't currently in RAM. Accessing them triggers a <strong>Page Fault</strong>!
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SECTION 3: VIRTUAL MEMORY & PAGE REPLACEMENT ALGORITHMS
+        ====================================================================== -->
+        <section id="virtual-memory" class="scroll-mt-24">
+            <div class="mb-8">
+                <span class="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">Module 03</span>
+                <h2 class="text-3xl font-bold mt-1">Virtual Memory & Page Replacement Scheduling</h2>
+                <p class="text-slate-600 dark:text-slate-400 mt-2 max-w-3xl">
+                    When physical RAM is full and a process needs a page from disk (a <strong>Page Fault</strong>), the OS must choose a "victim" frame to evict. Compare how different scheduling policies perform on the exact same memory access sequence.
+                </p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+                <!-- Controls Bar -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pb-6 border-b border-slate-200 dark:border-slate-800 items-end">
+                    <div class="md:col-span-5">
+                        <label for="refStringInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                            Page Reference String (Space/Comma separated)
+                        </label>
+                        <input id="refStringInput" type="text" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" 
+                            class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+
+                    <div class="md:col-span-3">
+                        <label for="algoSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                            Replacement Policy
+                        </label>
+                        <select id="algoSelect" onchange="runPageReplacement()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="FIFO">FIFO (First-In, First-Out)</option>
+                            <option value="LRU" selected>LRU (Least Recently Used)</option>
+                            <option value="OPT">OPT (Optimal / Belady's)</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label for="frameCountSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                            RAM Frames
+                        </label>
+                        <select id="frameCountSelect" onchange="runPageReplacement()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="3" selected>3 Frames</option>
+                            <option value="4">4 Frames</option>
+                            <option value="5">5 Frames</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2 flex gap-2">
+                        <button onclick="runPageReplacement()" class="w-full py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition shadow-sm">
+                            Simulate
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Presets & Algorithm Explanation -->
+                <div class="flex flex-wrap items-center justify-between gap-4 my-4">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="text-slate-500 font-medium">Presets:</span>
+                        <button onclick="setRefPreset('7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Standard Textbook</button>
+                        <button onclick="setRefPreset('1 2 3 4 1 2 5 1 2 3 4 5')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Belady's Anomaly (Try FIFO 3 vs 4)</button>
+                        <button onclick="setRefPreset('1 2 3 4 1 2 3 4 1 2 3 4')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Cyclic Loop</button>
+                    </div>
+                    <div id="algoDescription" class="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 rounded-lg">
+                        <strong>LRU:</strong> Evicts the page that hasn't been accessed for the longest time, leveraging temporal locality.
+                    </div>
+                </div>
+
+                <!-- Metrics Summary Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 my-6">
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                        <div class="text-xs text-slate-500">Total Requests</div>
+                        <div id="statTotal" class="text-2xl font-mono font-bold mt-1">20</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                        <div class="text-xs text-rose-600 dark:text-rose-400 font-semibold">Page Faults (Disk I/O)</div>
+                        <div id="statFaults" class="text-2xl font-mono font-bold text-rose-600 dark:text-rose-400 mt-1">12</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                        <div class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Page Hits (Fast RAM)</div>
+                        <div id="statHits" class="text-2xl font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-1">8</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-brand-500/10 border border-brand-500/20">
+                        <div class="text-xs text-brand-600 dark:text-brand-400 font-semibold">Hit Ratio</div>
+                        <div id="statRatio" class="text-2xl font-mono font-bold text-brand-600 dark:text-brand-400 mt-1">40.0%</div>
+                    </div>
+                </div>
+
+                <!-- Horizontal Timeline Grid -->
+                <div class="overflow-x-auto pb-2">
+                    <div id="replacementGrid" class="inline-block min-w-full">
+                        <!-- Rendered dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- Side-by-Side Comparison Bar -->
+                <div class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 text-xs">
+                    <span class="font-semibold text-slate-500 uppercase tracking-wider">All-Algorithm Benchmark on Current Input:</span>
+                    <div class="flex flex-wrap gap-3 font-mono" id="benchmarkComparison">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SECTION 4: DISK THRASHING & WORKING SET MODEL
+        ====================================================================== -->
+        <section id="thrashing" class="scroll-mt-24">
+            <div class="mb-8">
+                <span class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Module 04</span>
+                <h2 class="text-3xl font-bold mt-1">Disk Thrashing & Degree of Multiprogramming</h2>
+                <p class="text-slate-600 dark:text-slate-400 mt-2 max-w-3xl">
+                    Every active process needs a minimum number of frames in RAM to hold its active loop/data—known as its <strong>Working Set</strong>. If the OS loads too many processes at once, processes steal frames from each other, triggering nonstop page faults. The CPU spends 99% of its time waiting on the disk instead of executing code!
+                </p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    
+                    <!-- Left Controls & Live Gauges -->
+                    <div class="lg:col-span-5 space-y-6">
+                        <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                            <div class="flex justify-between items-center mb-2">
+                                <label for="processSlider" class="text-sm font-bold">Active Processes in Memory:</label>
+                                <span id="processCountLabel" class="px-2.5 py-0.5 rounded-lg bg-brand-600 text-white font-mono text-sm font-bold">4 Processes</span>
+                            </div>
+                            <input id="processSlider" type="range" min="1" max="16" value="4" oninput="updateThrashingSim(this.value)" class="w-full accent-brand-600 cursor-pointer">
+                            <div class="flex justify-between text-xs text-slate-400 mt-1">
+                                <span>1 (Underutilized)</span>
+                                <span>6 (Sweet Spot)</span>
+                                <span>16 (Thrashing!)</span>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-3">
+                                Total System RAM: <strong>24 Frames</strong> • Avg Working Set per Process: <strong>4 Frames</strong>
+                            </p>
+                        </div>
+
+                        <!-- Live Telemetry Bars -->
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold mb-1">
+                                    <span>Useful CPU Utilization</span>
+                                    <span id="cpuUtilText" class="font-mono text-emerald-600 dark:text-emerald-400">68%</span>
+                                </div>
+                                <div class="w-full h-3 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div id="cpuUtilBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 68%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold mb-1">
+                                    <span>Swap Disk I/O Activity (Paging Overhead)</span>
+                                    <span id="diskIoText" class="font-mono text-amber-600 dark:text-amber-400">12%</span>
+                                </div>
+                                <div class="w-full h-3 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div id="diskIoBar" class="h-full bg-amber-500 transition-all duration-300" style="width: 12%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold mb-1">
+                                    <span>RAM Working-Set Demand vs Capacity</span>
+                                    <span id="ramDemandText" class="font-mono">16 / 24 Frames</span>
+                                </div>
+                                <div class="w-full h-3 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div id="ramDemandBar" class="h-full bg-brand-500 transition-all duration-300" style="width: 66%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Status Alert Box -->
+                        <div id="thrashingAlertBox" class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm transition-all">
+                            <div id="thrashingAlertTitle" class="font-bold text-emerald-700 dark:text-emerald-300">✅ Healthy Multiprogramming</div>
+                            <p id="thrashingAlertDesc" class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                                All active processes fit comfortably inside physical RAM. Page faults are rare, and the CPU stays productive.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Right Interactive SVG Curve -->
+                    <div class="lg:col-span-7 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">CPU Utilization vs. Degree of Multiprogramming</span>
+                            <span class="text-xs font-mono text-rose-500 font-semibold">Thrashing Cliff →</span>
+                        </div>
+                        <svg id="thrashingChart" viewBox="0 0 600 300" class="w-full h-auto overflow-visible">
+                            <!-- Grid lines -->
+                            <line x1="50" y1="250" x2="570" y2="250" stroke="currentColor" class="text-slate-300 dark:text-slate-700" stroke-width="2"/>
+                            <line x1="50" y1="30" x2="50" y2="250" stroke="currentColor" class="text-slate-300 dark:text-slate-700" stroke-width="2"/>
+                            
+                            <!-- Thrashing Danger Zone Shading -->
+                            <rect x="275" y="30" width="295" height="220" fill="rgba(244, 63, 94, 0.08)" rx="6"/>
+                            <text x="422" y="52" text-anchor="middle" class="fill-rose-500 text-[11px] font-bold uppercase tracking-wider">Thrashing Zone</text>
+
+                            <!-- Y-Axis Labels -->
+                            <text x="40" y="250" text-anchor="end" class="fill-slate-400 text-[11px] font-mono">0%</text>
+                            <text x="40" y="140" text-anchor="end" class="fill-slate-400 text-[11px] font-mono">50%</text>
+                            <text x="40" y="38" text-anchor="end" class="fill-slate-400 text-[11px] font-mono">100%</text>
+
+                            <!-- X-Axis Labels -->
+                            <text x="310" y="285" text-anchor="middle" class="fill-slate-500 text-xs font-semibold">Number of Active Processes (Degree of Multiprogramming)</text>
+
+                            <!-- CPU Utilization Curve Path -->
+                            <path id="cpuCurvePath" fill="none" stroke="#10b981" stroke-width="3.5" stroke-linecap="round"/>
+                            <!-- Disk I/O Curve Path -->
+                            <path id="diskCurvePath" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,4"/>
+
+                            <!-- Current Position Marker -->
+                            <line id="markerLine" x1="150" y1="30" x2="150" y2="250" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4,4"/>
+                            <circle id="cpuMarkerDot" cx="150" cy="100" r="7" fill="#10b981" stroke="#ffffff" stroke-width="2.5"/>
+                            <circle id="diskMarkerDot" cx="150" cy="220" r="6" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
+                        </svg>
+                        <div class="flex flex-wrap justify-center gap-6 mt-2 text-xs">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                                <span>CPU Utilization</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-0.5 bg-amber-500 border-t-2 border-dashed border-amber-500"></span>
+                                <span>Disk Swap I/O</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded bg-rose-500/20 border border-rose-500/40"></span>
+                                <span>Memory Overcommitment</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- How the OS Prevents Thrashing -->
+                <div class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40">
+                        <h4 class="font-bold text-sm text-brand-600 dark:text-brand-400">1. Working-Set Model</h4>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                            The OS tracks pages referenced in the last <em>Δ</em> time window. If total working sets exceed free frames, the OS suspends ("swaps out") an entire process to free frames for the rest.
+                        </p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40">
+                        <h4 class="font-bold text-sm text-brand-600 dark:text-brand-400">2. Page-Fault Frequency (PFF)</h4>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                            The kernel monitors each process's fault rate. If a process faults above an upper threshold, it gets more frames; if no free frames exist, a lower-priority process is paused.
+                        </p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40">
+                        <h4 class="font-bold text-sm text-brand-600 dark:text-brand-400">3. Linux OOM Killer</h4>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                            When swap space is exhausted and thrashing locks up the system, the Out-Of-Memory (OOM) killer terminates the highest memory-hogging process to rescue the kernel.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SECTION 5: INTERACTIVE KNOWLEDGE CHECK QUIZ
+        ====================================================================== -->
+        <section id="quiz" class="scroll-mt-24">
+            <div class="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">Module 05</span>
+                    <h2 class="text-3xl font-bold mt-1">Knowledge Check</h2>
+                    <p class="text-slate-600 dark:text-slate-400 mt-1">Test your intuition on virtual memory, paging, and thrashing.</p>
+                </div>
+                <div class="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-sm font-bold">
+                    Score: <span id="quizScore" class="text-brand-600 dark:text-brand-400">0 / 4</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="quizContainer">
+                <!-- Populated via JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-10 mt-16 bg-white dark:bg-slate-900/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div>
+                <span class="font-bold text-slate-700 dark:text-slate-300">MemLab</span> — Interactive Operating Systems Memory Architecture Guide
+            </div>
+            <div>
+                Built for visual systems learning • Paging, MMU, Page Scheduling & Thrashing
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         JAVASCRIPT LOGIC & SIMULATIONS
+    ====================================================================== -->
+    <script>
+        /* ---------------------------------------------------------------------
+           0. DARK / LIGHT THEME TOGGLE
+        ---------------------------------------------------------------------- */
+        const themeToggle = document.getElementById('themeToggle');
+        const htmlEl = document.documentElement;
+
+        // Initialize theme from system preference or default dark-friendly look
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            htmlEl.classList.add('dark');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            htmlEl.classList.toggle('dark');
+        });
+
+        /* ---------------------------------------------------------------------
+           1. MEMORY HIERARCHY INTERACTIVE INSPECTOR
+        ---------------------------------------------------------------------- */
+        const memoryTiers = [
+            {
+                badge: "Tier 1 • On-Core Silicon",
+                badgeClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
+                volatility: "Volatile",
+                title: "CPU Registers",
+                desc: "Built directly into the processor core. Holds operands currently being executed by the ALU. Managed directly by the compiler and CPU hardware rather than the OS.",
+                latency: "~0.3 ns (1 cycle)",
+                capacity: "~1 KB",
+                analogy: "If 1 CPU cycle (0.3 ns) equals 1 second, grabbing a value from a register is like reading a word already in your head."
+            },
+            {
+                badge: "Tier 2 • SRAM On-Die",
+                badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+                volatility: "Volatile",
+                title: "CPU Cache (L1 / L2 / L3)",
+                desc: "Ultra-fast Static RAM located on the CPU chip. Hardware cache controllers automatically prefetch nearby memory addresses (spatial locality) so the CPU rarely stalls waiting for RAM.",
+                latency: "1 ns – 15 ns",
+                capacity: "64 KB – 64 MB",
+                analogy: "On our 1-cycle = 1-second scale, an L1 cache hit takes ~3 seconds (reaching onto your desk), while L3 takes ~40 seconds."
+            },
+            {
+                badge: "Tier 3 • Main Memory (DRAM)",
+                badgeClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+                volatility: "Volatile",
+                title: "Physical RAM (DRAM)",
+                desc: "The primary workspace managed by the Operating System. Holds active process code, stack, heap, and the OS kernel itself. Every running program must have its active pages loaded here.",
+                latency: "~80 – 100 ns",
+                capacity: "8 GB – 128 GB",
+                analogy: "Accessing RAM takes ~4 to 5 minutes on our human scale—like walking down the hall to a filing cabinet."
+            },
+            {
+                badge: "Tier 4 • Non-Volatile Flash",
+                badgeClass: "bg-brand-500/15 text-brand-600 dark:text-brand-400",
+                volatility: "Non-Volatile",
+                title: "NVMe SSD / Swap Space",
+                desc: "Persistent solid-state storage. When RAM fills up, the OS moves inactive memory pages to a Swap File or Pagefile here. Thousands of times slower than RAM, causing noticeable lag if overused.",
+                latency: "~20,000 – 100,000 ns",
+                capacity: "256 GB – 4 TB",
+                analogy: "Reading a page from an NVMe SSD is like taking a 2-to-3 day cross-country road trip compared to a 1-second register read!"
+            },
+            {
+                badge: "Tier 5 • Mechanical Storage",
+                badgeClass: "bg-slate-500/15 text-slate-600 dark:text-slate-300",
+                volatility: "Non-Volatile",
+                title: "Magnetic Hard Drive (HDD)",
+                desc: "Spinning magnetic platters with a physical read/write head. Great for cheap bulk backups and media archives, but catastrophic if used for OS virtual memory swapping.",
+                latency: "~5,000,000 ns (5 ms)",
+                capacity: "1 TB – 20 TB+",
+                analogy: "A single HDD seek equals roughly 6 months of waiting on our 1-cycle = 1-second scale!"
+            }
+        ];
+
+        function selectTier(index) {
+            const tier = memoryTiers[index];
+            document.getElementById('tierBadge').className = `px-3 py-1 rounded-lg text-xs font-bold ${tier.badgeClass}`;
+            document.getElementById('tierBadge').textContent = tier.badge;
+            document.getElementById('tierVolatility').textContent = tier.volatility;
+            document.getElementById('tierTitle').textContent = tier.title;
+            document.getElementById('tierDesc').textContent = tier.desc;
+            document.getElementById('tierLatency').textContent = tier.latency;
+            document.getElementById('tierCapacity').textContent = tier.capacity;
+            document.getElementById('tierAnalogy').textContent = tier.analogy;
+
+            // Highlight selected button
+            const btns = document.querySelectorAll('.tier-btn');
+            btns.forEach((btn, i) => {
+                if (i === index) {
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-brand-500', 'dark:ring-offset-slate-900');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-offset-2', 'ring-brand-500', 'dark:ring-offset-slate-900');
+                }
+            });
+        }
+
+        /* ---------------------------------------------------------------------
+           2. PAGING & MMU ADDRESS TRANSLATION SIMULATOR
+        ---------------------------------------------------------------------- */
+        // 8 Virtual Pages (0..7), mapped to 4 Physical Frames (0..3) or null (on disk)
+        let pageTable = [
+            { vpn: 0, valid: true,  frame: 2 },
+            { vpn: 1, valid: false, frame: null },
+            { vpn: 2, valid: true,  frame: 0 },
+            { vpn: 3, valid: true,  frame: 3 },
+            { vpn: 4, valid: false, frame: null },
+            { vpn: 5, valid: true,  frame: 1 },
+            { vpn: 6, valid: false, frame: null },
+            { vpn: 7, valid: false, frame: null },
+        ];
+
+        function randomizePageTable() {
+            // Pick 4 distinct virtual pages to reside in the 4 physical frames
+            const vpns = [0, 1, 2, 3, 4, 5, 6, 7];
+            for (let i = vpns.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [vpns[i], vpns[j]] = [vpns[j], vpns[i]];
+            }
+            const resident = vpns.slice(0, 4);
+            pageTable = pageTable.map(entry => {
+                const frameIdx = resident.indexOf(entry.vpn);
+                return {
+                    vpn: entry.vpn,
+                    valid: frameIdx !== -1,
+                    frame: frameIdx !== -1 ? frameIdx : null
+                };
+            });
+            translateAddress(document.getElementById('vAddrSlider').value);
+        }
+
+        function randomVirtualAddress() {
+            const rand = Math.floor(Math.random() * 256);
+            document.getElementById('vAddrSlider').value = rand;
+            translateAddress(rand);
+        }
+
+        function jumpToPage(vpn) {
+            const currentOffset = parseInt(document.getElementById('vAddrSlider').value, 10) % 32;
+            const newAddr = vpn * 32 + currentOffset;
+            document.getElementById('vAddrSlider').value = newAddr;
+            translateAddress(newAddr);
+        }
+
+        function translateAddress(val) {
+            const vAddr = parseInt(val, 10);
+            const hexStr = '0x' + vAddr.toString(16).toUpperCase().padStart(2, '0');
+            document.getElementById('vAddrDisplay').textContent = `${vAddr} (${hexStr})`;
+
+            const vpn = Math.floor(vAddr / 32); // Top 3 bits
+            const offset = vAddr % 32;          // Bottom 5 bits
+
+            document.getElementById('vpnCalc').textContent = `Page ${vpn}`;
+            document.getElementById('offsetCalc').textContent = `+${offset} bytes`;
+
+            // Render 8 binary bits
+            const binStr = vAddr.toString(2).padStart(8, '0');
+            const bitsContainer = document.getElementById('binaryBitsContainer');
+            bitsContainer.innerHTML = binStr.split('').map((bit, idx) => {
+                const isVpn = idx < 3;
+                const colorClass = isVpn 
+                    ? 'bg-purple-500/20 text-purple-700 dark:text-purple-300 border-purple-500/40' 
+                    : 'bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/40';
+                return `<div class="py-1.5 rounded-lg border font-bold text-sm ${colorClass}">${bit}</div>`;
+            }).join('');
+
+            // Render Page Table
+            const ptBody = document.getElementById('pageTableBody');
+            ptBody.innerHTML = pageTable.map(row => {
+                const isSelected = row.vpn === vpn;
+                const rowBg = isSelected 
+                    ? 'bg-brand-500/15 dark:bg-brand-500/25 font-bold' 
+                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer';
+                return `
+                    <tr onclick="jumpToPage(${row.vpn})" class="${rowBg} transition">
+                        <td class="py-2 px-3">Page ${row.vpn} ${isSelected ? '👈' : ''}</td>
+                        <td class="py-2 px-3">
+                            ${row.valid 
+                                ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">1 (RAM)</span>' 
+                                : '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-700 dark:text-rose-300">0 (Disk)</span>'}
+                        </td>
+                        <td class="py-2 px-3">${row.valid ? `Frame ${row.frame}` : '—'}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Lookup Entry
+            const entry = pageTable[vpn];
+            const resultCard = document.getElementById('translationResultCard');
+
+            if (entry.valid) {
+                const pAddr = entry.frame * 32 + offset;
+                const pHex = '0x' + pAddr.toString(16).toUpperCase().padStart(2, '0');
+                resultCard.className = 'p-5 rounded-xl border-2 border-emerald-500/50 bg-emerald-500/10 transition-all';
+                resultCard.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">✅ TLB / Page Table Hit</span>
+                        <span class="text-xs font-mono text-emerald-600 dark:text-emerald-400">Frame ${entry.frame}</span>
+                    </div>
+                    <div class="text-2xl font-mono font-extrabold text-emerald-800 dark:text-emerald-200 mt-1">
+                        Physical Addr: ${pAddr} (${pHex})
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5 font-mono">
+                        (Frame ${entry.frame} × 32) + Offset ${offset} = ${pAddr}
+                    </p>
+                `;
+            } else {
+                resultCard.className = 'p-5 rounded-xl border-2 border-rose-500/50 bg-rose-500/10 transition-all';
+                resultCard.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">⚠️ Page Fault Trap!</span>
+                        <span class="text-xs font-mono text-rose-600 dark:text-rose-400">Valid Bit = 0</span>
+                    </div>
+                    <div class="text-lg font-bold text-rose-800 dark:text-rose-200 mt-1">
+                        Page ${vpn} is currently swapped out on Disk
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
+                        The CPU pauses the process and hands control to the OS kernel to load Page ${vpn} from SSD into a free RAM frame.
+                    </p>
+                `;
+            }
+
+            // Render Physical RAM Frames (0..3)
+            const ramContainer = document.getElementById('physicalRamContainer');
+            let ramHtml = '';
+            for (let f = 0; f < 4; f++) {
+                const mappedPage = pageTable.find(p => p.valid && p.frame === f);
+                const isTarget = entry.valid && entry.frame === f;
+                const borderStyle = isTarget 
+                    ? 'border-emerald-500 bg-emerald-500/15 ring-2 ring-emerald-500/30' 
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50';
+                
+                ramHtml += `
+                    <div class="p-3 rounded-xl border ${borderStyle} transition">
+                        <div class="flex justify-between items-center text-xs font-mono">
+                            <span class="font-bold">Frame ${f}</span>
+                            <span class="text-slate-400">Bytes ${f*32}–${f*32+31}</span>
+                        </div>
+                        <div class="mt-1.5 flex items-center justify-between">
+                            <span class="text-xs font-semibold text-brand-600 dark:text-brand-400">
+                                Holds Virtual Page ${mappedPage ? mappedPage.vpn : 'Free'}
+                            </span>
+                            ${isTarget ? `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-600 text-white">+${offset}B</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+            ramContainer.innerHTML = ramHtml;
+        }
+
+        /* ---------------------------------------------------------------------
+           3. VIRTUAL MEMORY & PAGE REPLACEMENT SIMULATOR
+        ---------------------------------------------------------------------- */
+        function setRefPreset(str) {
+            document.getElementById('refStringInput').value = str;
+            runPageReplacement();
+        }
+
+        function simulatePolicy(refs, frameCount, policy) {
+            let frames = [];
+            let fifoQueue = [];
+            let lastUsed = new Map();
+            let steps = [];
+            let faults = 0;
+            let hits = 0;
+
+            refs.forEach((page, stepIdx) => {
+                const isHit = frames.includes(page);
+                let evicted = null;
+
+                if (isHit) {
+                    hits++;
+                    lastUsed.set(page, stepIdx);
+                } else {
+                    faults++;
+                    if (frames.length < frameCount) {
+                        frames.push(page);
+                        fifoQueue.push(page);
+                        lastUsed.set(page, stepIdx);
+                    } else {
+                        // Select victim based on algorithm
+                        let victim;
+                        if (policy === 'FIFO') {
+                            victim = fifoQueue.shift();
+                        } else if (policy === 'LRU') {
+                            let oldestTime = Infinity;
+                            frames.forEach(f => {
+                                const t = lastUsed.get(f);
+                                if (t < oldestTime) {
+                                    oldestTime = t;
+                                    victim = f;
+                                }
+                            });
+                        } else if (policy === 'OPT') {
+                            let farthestUse = -1;
+                            frames.forEach(f => {
+                                const nextIdx = refs.slice(stepIdx + 1).indexOf(f);
+                                if (nextIdx === -1) {
+                                    // Never used again — ideal victim
+                                    if (farthestUse !== Infinity) {
+                                        farthestUse = Infinity;
+                                        victim = f;
+                                    }
+                                } else if (nextIdx > farthestUse) {
+                                    farthestUse = nextIdx;
+                                    victim = f;
+                                }
+                            });
+                        }
+
+                        evicted = victim;
+                        const victimPos = frames.indexOf(victim);
+                        frames[victimPos] = page;
+                        fifoQueue.push(page);
+                        lastUsed.set(page, stepIdx);
+                    }
+                }
+
+                steps.push({
+                    page,
+                    isHit,
+                    evicted,
+                    snapshot: [...frames]
+                });
+            });
+
+            return { steps, faults, hits };
+        }
+
+        function runPageReplacement() {
+            const raw = document.getElementById('refStringInput').value;
+            const refs = raw.trim().split(/[\s,]+/).filter(x => x !== '').slice(0, 28);
+            const frameCount = parseInt(document.getElementById('frameCountSelect').value, 10);
+            const algo = document.getElementById('algoSelect').value;
+
+            const descriptions = {
+                FIFO: "<strong>FIFO:</strong> Evicts the oldest page loaded into RAM, regardless of how frequently it's used. Can suffer from Belady's Anomaly.",
+                LRU: "<strong>LRU:</strong> Evicts the page that hasn't been accessed for the longest time, leveraging temporal locality.",
+                OPT: "<strong>Optimal (Belady's):</strong> Theoretical benchmark—looks into the future and evicts the page not needed for the longest time."
+            };
+            document.getElementById('algoDescription').innerHTML = descriptions[algo];
+
+            if (refs.length === 0) return;
+
+            const result = simulatePolicy(refs, frameCount, algo);
+            const ratio = ((result.hits / refs.length) * 100).toFixed(1);
+
+            document.getElementById('statTotal').textContent = refs.length;
+            document.getElementById('statFaults').textContent = result.faults;
+            document.getElementById('statHits').textContent = result.hits;
+            document.getElementById('statRatio').textContent = `${ratio}%`;
+
+            // Render visual table grid
+            let html = `<table class="border-collapse text-center font-mono text-xs w-full">`;
+            
+            // Row 1: Reference Request Header
+            html += `<tr><th class="p-2 text-left text-slate-500 font-sans uppercase text-[11px] sticky left-0 bg-white dark:bg-slate-900 z-10">Request</th>`;
+            result.steps.forEach(s => {
+                html += `<td class="p-2 font-bold text-sm border-b border-slate-200 dark:border-slate-700">${s.page}</td>`;
+            });
+            html += `</tr>`;
+
+            // Rows 2..N: Physical Frames
+            for (let f = 0; f < frameCount; f++) {
+                html += `<tr><th class="p-2 text-left text-slate-500 font-sans text-[11px] sticky left-0 bg-white dark:bg-slate-900 z-10">Frame ${f}</th>`;
+                result.steps.forEach(s => {
+                    const val = s.snapshot[f] !== undefined ? s.snapshot[f] : '·';
+                    const isNewlyLoaded = !s.isHit && s.snapshot[f] === s.page;
+                    const cellClass = isNewlyLoaded
+                        ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold border border-rose-500/40'
+                        : (s.isHit && s.snapshot[f] === s.page)
+                            ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/40'
+                            : 'bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300';
+                    html += `<td class="p-2 ${cellClass}">${val}</td>`;
+                });
+                html += `</tr>`;
+            }
+
+            // Bottom Row: Hit / Fault Status
+            html += `<tr><th class="p-2 text-left text-slate-500 font-sans uppercase text-[11px] sticky left-0 bg-white dark:bg-slate-900 z-10">Status</th>`;
+            result.steps.forEach(s => {
+                html += s.isHit
+                    ? `<td class="p-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">HIT</td>`
+                    : `<td class="p-1.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">FAULT</td>`;
+            });
+            html += `</tr></table>`;
+
+            document.getElementById('replacementGrid').innerHTML = html;
+
+            // Benchmark all 3 algorithms for comparison
+            const fifoRes = simulatePolicy(refs, frameCount, 'FIFO');
+            const lruRes = simulatePolicy(refs, frameCount, 'LRU');
+            const optRes = simulatePolicy(refs, frameCount, 'OPT');
+
+            document.getElementById('benchmarkComparison').innerHTML = `
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">FIFO: <strong>${fifoRes.faults}</strong> faults</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">LRU: <strong>${lruRes.faults}</strong> faults</span>
+                <span class="px-2.5 py-1 rounded-lg bg-brand-500/15 text-brand-700 dark:text-brand-300">OPT: <strong>${optRes.faults}</strong> faults</span>
+            `;
+        }
+
+        /* ---------------------------------------------------------------------
+           4. DISK THRASHING & WORKING SET SIMULATION
+        ---------------------------------------------------------------------- */
+        function computeThrashingMetrics(procs) {
+            // Total RAM = 24 frames, Working set per process = 4 frames => Capacity = 6 processes
+            const totalFrames = 24;
+            const wsPerProc = 4;
+            const demand = procs * wsPerProc;
+
+            let cpuUtil = 0;
+            let diskIo = 0;
+
+            if (procs <= 6) {
+                // Smooth logarithmic climb up to ~92% CPU utilization at 6 processes
+                cpuUtil = Math.round(92 * (1 - Math.exp(-0.42 * procs)));
+                diskIo = Math.round(4 + procs * 2.5);
+            } else {
+                // Thrashing cliff! Working sets exceed RAM, causing exponential page fault collapse
+                const overload = procs - 6;
+                cpuUtil = Math.max(3, Math.round(92 * Math.exp(-0.42 * overload)));
+                diskIo = Math.min(99, Math.round(25 + (100 - cpuUtil) * 0.85));
+            }
+
+            return { cpuUtil, diskIo, demand, totalFrames };
+        }
+
+        function drawThrashingCurves() {
+            let cpuPoints = [];
+            let diskPoints = [];
+
+            for (let p = 1; p <= 16; p++) {
+                const { cpuUtil, diskIo } = computeThrashingMetrics(p);
+                const x = 50 + ((p - 1) / 15) * 520;
+                const yCpu = 250 - (cpuUtil / 100) * 220;
+                const yDisk = 250 - (diskIo / 100) * 220;
+                cpuPoints.push(`${p === 1 ? 'M' : 'L'} ${x.toFixed(1)} ${yCpu.toFixed(1)}`);
+                diskPoints.push(`${p === 1 ? 'M' : 'L'} ${x.toFixed(1)} ${yDisk.toFixed(1)}`);
+            }
+
+            document.getElementById('cpuCurvePath').setAttribute('d', cpuPoints.join(' '));
+            document.getElementById('diskCurvePath').setAttribute('d', diskPoints.join(' '));
+        }
+
+        function updateThrashingSim(val) {
+            const procs = parseInt(val, 10);
+            const { cpuUtil, diskIo, demand, totalFrames } = computeThrashingMetrics(procs);
+
+            document.getElementById('processCountLabel').textContent = `${procs} Process${procs > 1 ? 'es' : ''}`;
+            document.getElementById('cpuUtilText').textContent = `${cpuUtil}%`;
+            document.getElementById('cpuUtilBar').style.width = `${cpuUtil}%`;
+
+            document.getElementById('diskIoText').textContent = `${diskIo}%`;
+            document.getElementById('diskIoBar').style.width = `${diskIo}%`;
+
+            const demandPct = Math.min(100, Math.round((demand / totalFrames) * 100));
+            document.getElementById('ramDemandText').textContent = `${demand} / ${totalFrames} Frames (${Math.round((demand/totalFrames)*100)}%)`;
+            document.getElementById('ramDemandBar').style.width = `${demandPct}%`;
+
+            // Color updates based on state
+            const alertBox = document.getElementById('thrashingAlertBox');
+            const alertTitle = document.getElementById('thrashingAlertTitle');
+            const alertDesc = document.getElementById('thrashingAlertDesc');
+            const ramBar = document.getElementById('ramDemandBar');
+            const cpuBar = document.getElementById('cpuUtilBar');
+
+            if (procs <= 6) {
+                ramBar.className = 'h-full bg-brand-500 transition-all duration-300';
+                cpuBar.className = 'h-full bg-emerald-500 transition-all duration-300';
+                alertBox.className = 'p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm transition-all';
+                alertTitle.className = 'font-bold text-emerald-700 dark:text-emerald-300';
+                alertTitle.textContent = procs === 6 ? '⚡ Peak Optimal Efficiency!' : '✅ Healthy Multiprogramming';
+                alertDesc.textContent = procs === 6 
+                    ? 'RAM is 100% utilized with every process holding its full working set. Maximum CPU throughput achieved!'
+                    : 'All active processes fit comfortably inside physical RAM. Page faults are rare, and the CPU stays productive.';
+            } else if (procs <= 8) {
+                ramBar.className = 'h-full bg-amber-500 transition-all duration-300';
+                cpuBar.className = 'h-full bg-amber-500 transition-all duration-300';
+                alertBox.className = 'p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm transition-all';
+                alertTitle.className = 'font-bold text-amber-700 dark:text-amber-300';
+                alertTitle.textContent = '⚠️ Memory Pressure & Rising Page Faults';
+                alertDesc.textContent = 'Working sets exceed 24 RAM frames. Processes are evicting each other’s active pages, causing noticeable swap stutter.';
+            } else {
+                ramBar.className = 'h-full bg-rose-600 transition-all duration-300';
+                cpuBar.className = 'h-full bg-rose-600 transition-all duration-300';
+                alertBox.className = 'p-4 rounded-xl bg-rose-500/15 border border-rose-500/50 text-sm transition-all pulse-glow';
+                alertTitle.className = 'font-bold text-rose-700 dark:text-rose-300';
+                alertTitle.textContent = '🚨 SEVERE DISK THRASHING!';
+                alertDesc.textContent = 'The OS is spending almost all its time swapping pages to/from disk. CPU utilization has collapsed, yet the scheduler may mistakenly add even more processes!';
+            }
+
+            // Update SVG Marker Position
+            const x = 50 + ((procs - 1) / 15) * 520;
+            const yCpu = 250 - (cpuUtil / 100) * 220;
+            const yDisk = 250 - (diskIo / 100) * 220;
+
+            document.getElementById('markerLine').setAttribute('x1', x);
+            document.getElementById('markerLine').setAttribute('x2', x);
+            document.getElementById('cpuMarkerDot').setAttribute('cx', x);
+            document.getElementById('cpuMarkerDot').setAttribute('cy', yCpu);
+            document.getElementById('diskMarkerDot').setAttribute('cx', x);
+            document.getElementById('diskMarkerDot').setAttribute('cy', yDisk);
+        }
+
+        /* ---------------------------------------------------------------------
+           5. KNOWLEDGE CHECK QUIZ
+        ---------------------------------------------------------------------- */
+        const quizQuestions = [
+            {
+                q: "1. During virtual-to-physical address translation, what happens to the Page Offset bits?",
+                options: [
+                    "They are translated using the Page Table into a new frame offset.",
+                    "They remain completely unchanged and are appended directly to the Physical Frame Number.",
+                    "They are discarded when a page is loaded from SSD into RAM."
+                ],
+                answer: 1,
+                explanation: "Because Virtual Pages and Physical Frames have the exact same byte size, the byte offset within the page is identical to the byte offset within the physical frame."
+            },
+            {
+                q: "2. What triggers a Page Fault in an Operating System?",
+                options: [
+                    "A program tries to divide by zero in user space.",
+                    "The CPU accesses a virtual page whose Valid bit in the Page Table is 0 (currently on disk).",
+                    "The L1 CPU cache is full and needs to flush to L2."
+                ],
+                answer: 1,
+                explanation: "A Page Fault is a hardware trap raised by the MMU when a referenced virtual page is not currently mapped to a valid physical RAM frame."
+            },
+            {
+                q: "3. Which page replacement algorithm is impossible to implement in a real OS kernel without future knowledge?",
+                options: [
+                    "FIFO (First-In, First-Out)",
+                    "LRU (Least Recently Used)",
+                    "Optimal / Belady's Algorithm (OPT)"
+                ],
+                answer: 2,
+                explanation: "Optimal replacement requires knowing the exact sequence of future memory references, so it is used only as a theoretical benchmark."
+            },
+            {
+                q: "4. What is the root cause of Disk Thrashing?",
+                options: [
+                    "The sum of active processes' working sets exceeds the total available physical RAM frames.",
+                    "The CPU clock speed is too fast for the motherboard bus.",
+                    "A program allocates memory on the stack instead of the heap."
+                ],
+                answer: 0,
+                explanation: "When total working-set demand exceeds physical RAM, processes constantly steal frames from each other, spending nearly 100% of system time on swap I/O."
+            }
+        ];
+
+        let userAnswers = new Array(quizQuestions.length).fill(null);
+
+        function renderQuiz() {
+            const container = document.getElementById('quizContainer');
+            container.innerHTML = quizQuestions.map((item, qIdx) => {
+                const answered = userAnswers[qIdx] !== null;
+                return `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-base mb-4">${item.q}</h3>
+                            <div class="space-y-2.5">
+                                ${item.options.map((opt, oIdx) => {
+                                    let btnStyle = 'border-slate-200 dark:border-slate-700 hover:border-brand-500 bg-slate-50 dark:bg-slate-800/50';
+                                    if (answered) {
+                                        if (oIdx === item.answer) {
+                                            btnStyle = 'border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 font-semibold';
+                                        } else if (oIdx === userAnswers[qIdx]) {
+                                            btnStyle = 'border-rose-500 bg-rose-500/15 text-rose-800 dark:text-rose-200';
+                                        } else {
+                                            btnStyle = 'border-slate-200 dark:border-slate-800 opacity-50';
+                                        }
+                                    }
+                                    return `
+                                        <button onclick="answerQuiz(${qIdx}, ${oIdx})" ${answered ? 'disabled' : ''} 
+                                            class="w-full text-left p-3 rounded-xl border text-xs sm:text-sm transition ${btnStyle}">
+                                            ${opt}
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                        ${answered ? `
+                            <div class="mt-4 p-3 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-100 dark:border-brand-900/50 text-xs text-slate-700 dark:text-slate-300">
+                                <strong>${userAnswers[qIdx] === item.answer ? '✅ Correct!' : '❌ Not quite:'}</strong> ${item.explanation}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const score = userAnswers.reduce((acc, ans, idx) => acc + (ans === quizQuestions[idx].answer ? 1 : 0), 0);
+            document.getElementById('quizScore').textContent = `${score} / ${quizQuestions.length}`;
+        }
+
+        function answerQuiz(qIdx, oIdx) {
+            if (userAnswers[qIdx] !== null) return;
+            userAnswers[qIdx] = oIdx;
+            renderQuiz();
+        }
+
+        /* ---------------------------------------------------------------------
+           INITIALIZE ALL INTERACTIVE MODULES ON LOAD
+        ---------------------------------------------------------------------- */
+        window.addEventListener('DOMContentLoaded', () => {
+            selectTier(0);
+            translateAddress(106);
+            runPageReplacement();
+            drawThrashingCurves();
+            updateThrashingSim(4);
+            renderQuiz();
+        });
+    </script>
+</body>
+</html>
